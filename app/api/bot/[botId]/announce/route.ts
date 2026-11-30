@@ -1,9 +1,12 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { decryptIfNeeded } from "@/lib/monitor-crypto";
+import { COMPONENTS_V2_FLAG, buildModern, parseModern } from "@/lib/announce-modern";
 import { NextResponse } from "next/server";
 
 const DISCORD_API = "https://discord.com/api/v10";
+
+type Mode = "text" | "embed" | "modern";
 
 interface EmbedInput {
   title?: string;
@@ -24,10 +27,16 @@ async function getBotToken(botId: string, userId: string): Promise<string | null
 
 // Construit le payload Discord à partir du mode + contenu
 function buildPayload(
-  mode: "text" | "embed",
+  mode: Mode,
   content: string | undefined,
   embed: EmbedInput | undefined
 ): { payload: Record<string, unknown> } | { error: string } {
+  if (mode === "modern") {
+    const built = buildModern(embed ?? {});
+    if ("error" in built) return built;
+    return { payload: { flags: COMPONENTS_V2_FLAG, components: built.components } };
+  }
+
   if (mode === "text") {
     if (!content?.trim()) return { error: "Contenu du message manquant" };
     return { payload: { content } };
@@ -66,7 +75,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ bot
   const body = await request.json();
   const { channelId, mode, content, embed } = body as {
     channelId: string;
-    mode: "text" | "embed";
+    mode: Mode;
     content?: string;
     embed?: EmbedInput;
   };
@@ -104,7 +113,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ bo
   const { channelId, messageId, mode, content, embed } = body as {
     channelId: string;
     messageId: string;
-    mode: "text" | "embed";
+    mode: Mode;
     content?: string;
     embed?: EmbedInput;
   };
@@ -118,6 +127,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ bo
 
   // En mode texte on retire l'embed existant
   if (mode === "text") built.payload.embeds = [];
+  // Passer un message en Moderne impose de vider l'ancien texte et l'embed
+  if (mode === "modern") Object.assign(built.payload, { content: null, embeds: [] });
   built.payload.allowed_mentions = { parse: ["roles", "users", "everyone"] };
 
   const res = await fetch(`${DISCORD_API}/channels/${channelId}/messages/${messageId}`, {
@@ -133,6 +144,10 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ bo
       status === 403 || status === 404
         ? "Message introuvable ou non modifiable (le bot ne peut éditer que ses propres messages)."
         : (error as { message?: string }).message ?? "Erreur Discord";
+    // Discord ne permet pas de retirer le format Moderne d'un message existant
+    if (status === 400 && mode !== "modern") {
+      return NextResponse.json({ error: `${msg}. Un message Moderne doit rester Moderne.` }, { status });
+    }
     return NextResponse.json({ error: msg }, { status });
   }
 
@@ -165,8 +180,21 @@ export async function GET(request: Request, { params }: { params: Promise<{ botI
 
   const message = (await res.json()) as {
     content?: string;
+    flags?: number;
+    components?: unknown;
     embeds?: { title?: string; description?: string; color?: number; footer?: { text?: string }; image?: { url?: string } }[];
   };
+
+  if ((message.flags ?? 0) & COMPONENTS_V2_FLAG) {
+    const parsed = parseModern(message.components);
+    if (!parsed) {
+      return NextResponse.json(
+        { error: "Ce message contient des boutons ou une mise en page que cette page ne sait pas reprendre." },
+        { status: 422 }
+      );
+    }
+    return NextResponse.json({ mode: "modern", content: "", embed: parsed });
+  }
 
   const firstEmbed = message.embeds?.[0];
   if (firstEmbed) {

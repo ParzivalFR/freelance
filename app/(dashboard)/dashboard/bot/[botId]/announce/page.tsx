@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { useBotConfig } from "@/hooks/use-bot-config";
 import { useParams } from "next/navigation";
 import { ChannelSelect } from "@/components/dashboard/discord-select";
+import { AnnounceModernPreview } from "@/components/dashboard/announce-modern-preview";
 import { toast } from "sonner";
 
 const DEFAULT_COLOR = "393a41";
@@ -21,7 +22,9 @@ export default function AnnouncePage() {
   const [channelId, setChannelId] = useState("");
   const [messageLink, setMessageLink] = useState("");
   const [messageId, setMessageId] = useState("");
-  const [mode, setMode] = useState<"text" | "embed">("text");
+  const [mode, setMode] = useState<"text" | "embed" | "modern">("text");
+  // Un message Moderne déjà envoyé ne peut pas redevenir classique
+  const [loadedModern, setLoadedModern] = useState(false);
   const [content, setContent] = useState("");
   const [embedTitle, setEmbedTitle] = useState("");
   const [embedDescription, setEmbedDescription] = useState("");
@@ -33,7 +36,11 @@ export default function AnnouncePage() {
 
   if (!config) return <LoadingScreen />;
 
-  const hasContent = mode === "text" ? !!content.trim() : !!(embedTitle.trim() || embedDescription.trim());
+  const hasContent =
+    mode === "text"
+      ? !!content.trim()
+      : !!(embedTitle.trim() || embedDescription.trim() || (mode === "modern" && embedImageUrl.trim()));
+  const modernLocked = action === "edit" && loadedModern;
   const canSend = action === "edit" ? !!messageId && hasContent : !!channelId && hasContent;
 
   // Parse un lien de message Discord → { channelId, messageId }
@@ -60,8 +67,9 @@ export default function AnnouncePage() {
       // laisse l'utilisateur choisir où envoyer la copie.
       if (action === "edit") setChannelId(parsed.channelId);
       setMessageId(parsed.messageId);
-      if (data.mode === "embed") {
-        setMode("embed");
+      setLoadedModern(data.mode === "modern");
+      if (data.mode === "embed" || data.mode === "modern") {
+        setMode(data.mode);
         setContent(data.content ?? "");
         setEmbedTitle(data.embed.title ?? "");
         setEmbedDescription(data.embed.description ?? "");
@@ -96,7 +104,7 @@ export default function AnnouncePage() {
     setSending(true);
     try {
       const embedPayload =
-        mode === "embed"
+        mode !== "text"
           ? { title: embedTitle, description: embedDescription, color: embedColor || DEFAULT_COLOR, footer: embedFooter, imageUrl: embedImageUrl }
           : undefined;
 
@@ -187,6 +195,7 @@ export default function AnnouncePage() {
                   setChannelId("");
                   setMessageId("");
                   setMessageLink("");
+                  setLoadedModern(false);
                 }}
                 className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-mono text-[10px] uppercase tracking-widest transition ${
                   action === a
@@ -257,19 +266,20 @@ export default function AnnouncePage() {
         {/* Mode */}
         <div className="rounded-xl border border-dashed bg-card p-4 space-y-3">
           <p className="font-mono text-[9px] uppercase tracking-widest text-blue-500/70">— type de message —</p>
-          <div className="grid grid-cols-2 gap-2">
-            {(["text", "embed"] as const).map((m) => (
+          <div className="grid grid-cols-3 gap-2">
+            {(["text", "embed", "modern"] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => setMode(m)}
-                className={`flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-mono text-[10px] uppercase tracking-widest transition ${
+                disabled={modernLocked && m !== "modern"}
+                className={`disabled:cursor-not-allowed disabled:opacity-30 flex items-center justify-center gap-2 rounded-lg border px-3 py-2.5 font-mono text-[10px] uppercase tracking-widest transition ${
                   mode === m
                     ? "border-blue-500/40 bg-blue-500/10 text-blue-400"
                     : "border-dashed text-muted-foreground/50 hover:border-blue-500/20 hover:text-muted-foreground"
                 }`}
               >
-                {m === "text" ? "✉ Texte simple" : "▦ Embed"}
+                {m === "text" ? "✉ Texte simple" : m === "embed" ? "▦ Embed" : "✦ Moderne"}
               </button>
             ))}
           </div>
@@ -289,7 +299,25 @@ export default function AnnouncePage() {
           </div>
         ) : (
           <div className="rounded-xl border border-dashed bg-card p-4 space-y-3">
-            <p className="font-mono text-[9px] uppercase tracking-widest text-blue-500/70">— embed —</p>
+            <p className="font-mono text-[9px] uppercase tracking-widest text-blue-500/70">
+              {mode === "modern" ? "— moderne —" : "— embed —"}
+            </p>
+            {mode === "modern" && (
+              <>
+                <CyberInput
+                  label="image en haut (url, optionnel)"
+                  value={embedImageUrl}
+                  onChange={setEmbedImageUrl}
+                  placeholder="https://..."
+                />
+                <p className="font-mono text-[9px] text-muted-foreground/60">
+                  Une ligne contenant seulement --- trace un trait entre deux sections. ### devant une
+                  ligne en fait un sous-titre. Une mention de rôle ou @everyone dans le texte notifie.
+                </p>
+              </>
+            )}
+            {mode === "embed" && (
+              <>
             <CyberTextarea
               label="texte au-dessus de l'embed (optionnel)"
               value={content}
@@ -300,6 +328,8 @@ export default function AnnouncePage() {
             <p className="-mt-1 font-mono text-[9px] text-muted-foreground/60">
               C&apos;est ici qu&apos;il faut mentionner un rôle : Discord ne notifie jamais une mention placée dans l&apos;embed.
             </p>
+              </>
+            )}
             <CyberInput
               label="titre"
               value={embedTitle}
@@ -307,7 +337,8 @@ export default function AnnouncePage() {
               placeholder="Titre de l'annonce"
             />
             <CyberTextarea
-              label="description"
+              label={mode === "modern" ? "texte" : "description"}
+              rows={mode === "modern" ? 12 : 4}
               value={embedDescription}
               onChange={setEmbedDescription}
               placeholder="Contenu de l'annonce…"
@@ -334,7 +365,9 @@ export default function AnnouncePage() {
                 </div>
               </div>
               <div className="space-y-1.5">
-                <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-muted-foreground">footer</p>
+                <p className="font-mono text-[9px] font-bold uppercase tracking-widest text-muted-foreground">
+                  {mode === "modern" ? "petite ligne en bas" : "footer"}
+                </p>
                 <input
                   type="text"
                   value={embedFooter}
@@ -364,12 +397,14 @@ export default function AnnouncePage() {
                 </div>
               </div>
             </div>
-            <CyberInput
-              label="image (url, optionnel)"
-              value={embedImageUrl}
-              onChange={setEmbedImageUrl}
-              placeholder="https://..."
-            />
+            {mode === "embed" && (
+              <CyberInput
+                label="image (url, optionnel)"
+                value={embedImageUrl}
+                onChange={setEmbedImageUrl}
+                placeholder="https://..."
+              />
+            )}
           </div>
         )}
 
@@ -382,6 +417,19 @@ export default function AnnouncePage() {
                 <p className="text-[#dcddde] text-sm whitespace-pre-line">{content}</p>
               ) : (
                 <p className="text-[#a3a6aa] text-[11px] italic">Aucun message rédigé…</p>
+              )
+            ) : mode === "modern" ? (
+              hasContent ? (
+                <AnnounceModernPreview
+                  botId={botId}
+                  title={embedTitle}
+                  description={embedDescription}
+                  color={colorHex}
+                  footer={embedFooter}
+                  imageUrl={embedImageUrl}
+                />
+              ) : (
+                <p className="text-[#a3a6aa] text-[11px] italic">Aucun contenu rédigé…</p>
               )
             ) : (
               !embedTitle.trim() && !embedDescription.trim() ? (
