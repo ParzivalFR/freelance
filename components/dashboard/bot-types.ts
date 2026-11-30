@@ -104,6 +104,16 @@ export interface ModuleConfig {
   // Welcome — image dynamique
   useWelcomeImage?: boolean;
   welcomeImageBackground?: string;
+  // Welcome — message moderne (Components V2). welcomeStyle absent = ancien comportement.
+  welcomeStyle?: "text" | "embed" | "modern";
+  welcomeColor?: string;
+  welcomeBanner?: "card" | "image" | "none";
+  welcomeBannerUrl?: string;
+  welcomeTitle?: string;
+  welcomeText?: string;
+  welcomeThumbnail?: boolean;
+  welcomeSteps?: string;
+  welcomeButtons?: { label: string; url: string }[];
   // Welcome — anti-raid
   antiRaidEnabled?: boolean;
   antiRaidMinAccountAgeDays?: number;

@@ -3,6 +3,7 @@
 import { MessageSquare, Save } from "lucide-react";
 import {
   CyberInput,
+  CyberLabel,
   CyberTextarea,
   PageHeader,
   PlaceholderRef,
@@ -12,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { useBotConfig } from "@/hooks/use-bot-config";
 import { useParams } from "next/navigation";
 import { ChannelSelect, RoleSelect } from "@/components/dashboard/discord-select";
+import { Segmented, WelcomeModern } from "@/components/dashboard/welcome-modern";
 
 export default function WelcomePage() {
   const params = useParams();
@@ -19,6 +21,8 @@ export default function WelcomePage() {
   const { config, saving, saved, updateModuleConfig, save } = useBotConfig();
 
   if (!config) return <LoadingScreen />;
+
+  const style = config.config.welcomeStyle ?? (config.config.useEmbed ? "embed" : "text");
 
   return (
     <div className="space-y-6 px-5 py-6 md:px-7 lg:px-8">
@@ -40,21 +44,29 @@ export default function WelcomePage() {
 
         <PlaceholderRef />
 
-        <div className="flex items-center justify-between py-1">
+        <div className="space-y-1.5">
+          <CyberLabel>style</CyberLabel>
           <div>
-            <p className="font-mono text-[10px] text-foreground">mode embed</p>
-            <p className="font-mono text-[9px] text-muted-foreground/60">
-              Message enrichi avec image, couleur, footer
-            </p>
+            <Segmented
+              value={style}
+              options={[
+                ["text", "Texte"],
+                ["embed", "Embed classique"],
+                ["modern", "Moderne"],
+              ]}
+              onChange={(v) => {
+                updateModuleConfig("welcomeStyle", v);
+                updateModuleConfig("useEmbed", v === "embed");
+              }}
+            />
           </div>
-          <Switch
-            checked={config.config.useEmbed ?? false}
-            onCheckedChange={(v) => updateModuleConfig("useEmbed", v)}
-            className="scale-75"
-          />
         </div>
 
-        {config.config.useEmbed ? (
+        {style === "modern" ? (
+          <WelcomeModern botId={botId} config={config.config} update={updateModuleConfig} />
+        ) : (
+          <>
+        {style === "embed" ? (
           <div className="space-y-2.5 rounded-lg border border-dashed p-3">
             <p className="font-mono text-[9px] uppercase tracking-widest text-blue-500/70">
               — embed —
@@ -150,7 +162,7 @@ export default function WelcomePage() {
           const moduleConfig = config.config;
           const color = moduleConfig.embedColor;
 
-          if (moduleConfig.useEmbed) {
+          if (style === "embed") {
             const resolvedTitle = moduleConfig.embedTitle
               ? replacePlaceholders(moduleConfig.embedTitle)
               : null;
@@ -213,6 +225,8 @@ export default function WelcomePage() {
             );
           }
         })()}
+          </>
+        )}
       </div>
 
       <div className="space-y-3">
@@ -244,6 +258,7 @@ export default function WelcomePage() {
           </div>
         </div>
 
+        {style !== "modern" && (
         <div className="rounded-xl border border-dashed bg-card p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div>
@@ -281,6 +296,7 @@ export default function WelcomePage() {
             </>
           )}
         </div>
+        )}
 
         <div className="rounded-xl border border-dashed bg-card p-4 space-y-3">
           <div className="flex items-center justify-between">
