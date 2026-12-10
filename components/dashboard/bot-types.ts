@@ -114,6 +114,8 @@ export interface ModuleConfig {
   welcomeThumbnail?: boolean;
   welcomeSteps?: string;
   welcomeButtons?: { label: string; url: string }[];
+  welcomeDm?: boolean;
+  welcomeDmLine?: string;
   // Welcome — anti-raid
   antiRaidEnabled?: boolean;
   antiRaidMinAccountAgeDays?: number;

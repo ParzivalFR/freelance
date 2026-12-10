@@ -136,6 +136,7 @@ export function CyberTextarea({
   placeholder,
   rows = 4,
   botId,
+  variables,
 }: {
   label: string;
   value: string;
@@ -143,6 +144,8 @@ export function CyberTextarea({
   placeholder?: string;
   rows?: number;
   botId?: string;
+  /** Affiche des boutons qui insèrent pseudo, mention et numéro de membre. */
+  variables?: boolean;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   const { data } = useDiscordData(botId ?? "");
@@ -195,6 +198,21 @@ export function CyberTextarea({
             {action.label}
           </button>
         ))}
+        {variables &&
+          [
+            ["+ pseudo", "{username}"],
+            ["+ mention", "{mention}"],
+            ["+ n° de membre", "{memberCount}"],
+          ].map(([title, token]) => (
+            <button
+              key={token}
+              type="button"
+              onMouseDown={(e) => { e.preventDefault(); insertMention(token); }}
+              className="rounded border border-brand/30 bg-brand/10 px-1.5 py-0.5 font-mono text-[10px] text-foreground transition hover:bg-brand/20"
+            >
+              {title}
+            </button>
+          ))}
         {botId && (
           <>
             <MentionPicker
