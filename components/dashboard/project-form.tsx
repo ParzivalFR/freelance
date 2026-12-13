@@ -37,12 +37,12 @@ const projectSchema = z.object({
     .string()
     .min(10, "La description doit faire au moins 10 caractères"),
   url: z.string().url("URL invalide").or(z.literal("")),
-  offline: z.boolean().default(false),
+  offline: z.boolean(),
   image: z.string().optional(),
   category: z.string().min(1, "Sélectionnez une catégorie"),
   label: z.string().max(40, "40 caractères maximum").optional(),
   technologies: z.array(z.string()).min(1, "Ajoutez au moins une technologie"),
-  isPublished: z.boolean().default(true),
+  isPublished: z.boolean(),
   order: z.number().min(0),
   });
 

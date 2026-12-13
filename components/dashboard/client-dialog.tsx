@@ -40,10 +40,8 @@ const clientSchema = z.object({
   address: z.string().optional(),
   company: z.string().optional(),
   website: z.string().url("URL invalide").optional().or(z.literal("")),
-  isProfessional: z.boolean().default(false),
-  status: z
-    .enum(["prospect", "active", "inactive", "archived"])
-    .default("prospect"),
+  isProfessional: z.boolean(),
+  status: z.enum(["prospect", "active", "inactive", "archived"]),
   subject: z.string().optional(),
   internalNote: z.string().optional(),
 });
