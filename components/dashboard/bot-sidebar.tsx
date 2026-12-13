@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { useBotHealth } from "@/components/dashboard/bot-health";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -81,6 +82,7 @@ import {
   Users2,
   UserPlus,
   Gem,
+  HeartPulse,
 } from "lucide-react";
 import { signOut, useSession } from "next-auth/react";
 import Link from "next/link";
@@ -98,6 +100,12 @@ function buildNav(botId: string) {
           url: `/dashboard/bot/${botId}`,
           icon: LayoutDashboard,
           exact: true,
+        },
+        {
+          title: "Bilan de santé",
+          url: `/dashboard/bot/${botId}/health`,
+          icon: HeartPulse,
+          exact: false,
         },
         {
           title: "Guide de configuration",
@@ -379,6 +387,7 @@ export function BotSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const params = useParams();
   const botId = params?.botId as string | undefined;
   const { toast } = useToast();
+  const issues = useBotHealth().report?.issues ?? [];
 
   const [plan, setPlan] = useState<string | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
@@ -505,6 +514,13 @@ export function BotSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         pathname.startsWith(item.url + "/");
                     const isPro = plan === "PRO" || plan === "MANAGED";
                     const isLocked = "pro" in item && item.pro && !isPro;
+                    const found = issues.filter((i) => item.url.endsWith(`/${i.module}`));
+                    const dot = found.length ? (
+                      <span
+                        aria-label="Problème à réparer"
+                        className={`size-2 shrink-0 rounded-full ${found.some((i) => i.severity === "broken") ? "bg-red-500" : "bg-amber-500"}`}
+                      />
+                    ) : null;
                     return (
                       <SidebarMenuItem key={item.title}>
                         <SidebarMenuButton
@@ -523,6 +539,7 @@ export function BotSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                             <Link href={item.url}>
                               <item.icon size={14} />
                               <span className="flex-1">{item.title}</span>
+                              {dot}
                             </Link>
                           )}
                         </SidebarMenuButton>

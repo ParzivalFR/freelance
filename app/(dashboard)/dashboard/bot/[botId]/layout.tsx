@@ -1,3 +1,4 @@
+import { BotHealthProvider, ModuleHealthNotice } from "@/components/dashboard/bot-health";
 import { BotSidebar } from "@/components/dashboard/bot-sidebar";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -26,11 +27,16 @@ export default async function BotLayout({
 
   return (
     <SidebarProvider>
-      <BotSidebar variant="inset" />
-      <SidebarInset>
-        <DashboardHeader />
-        <main className="flex flex-1 flex-col overflow-auto">{children}</main>
-      </SidebarInset>
+      <BotHealthProvider>
+        <BotSidebar variant="inset" />
+        <SidebarInset>
+          <DashboardHeader />
+          <main className="flex flex-1 flex-col overflow-auto">
+            <ModuleHealthNotice />
+            {children}
+          </main>
+        </SidebarInset>
+      </BotHealthProvider>
     </SidebarProvider>
   );
 }
