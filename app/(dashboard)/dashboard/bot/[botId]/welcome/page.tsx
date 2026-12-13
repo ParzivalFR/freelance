@@ -235,6 +235,11 @@ export default function WelcomePage() {
             open={open === "role"}
             onOpen={toggle("role")}
           >
+            {config.moduleVerification && (c.verificationVerifiedRoleId || c.verificationUnverifiedRoleId) && (
+              <p className="text-[11px] text-amber-500">
+                La vérification est active : ces rôles sont donnés après le clic sur son bouton.
+              </p>
+            )}
             {roles.map((id) => (
               <div key={id} className="flex items-center gap-2">
                 <span className="flex-1 text-sm text-foreground">@{roleName(id)}</span>
