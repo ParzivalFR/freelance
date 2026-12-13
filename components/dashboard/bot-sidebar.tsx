@@ -145,6 +145,13 @@ function buildNav(botId: string) {
       label: "Modules",
       items: [
         {
+          title: "Sécurité",
+          url: `/dashboard/bot/${botId}/security`,
+          icon: ShieldCheck,
+          exact: false,
+          pro: false,
+        },
+        {
           title: "Annonces",
           url: `/dashboard/bot/${botId}/announce`,
           icon: Megaphone,
