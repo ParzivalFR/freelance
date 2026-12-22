@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
-import { Loader2, Plus, Trash2 } from "lucide-react";
+import { ClipboardPaste, Loader2, Plus, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
@@ -54,6 +54,9 @@ export default function NouveauPostPage() {
   const [saving, setSaving] = useState(false);
 
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importBusy, setImportBusy] = useState(false);
   const [draft, setDraft] = useState({ name: "", url: "", promoAllowed: true, minDaysBetween: 7 });
 
   const load = useCallback(async () => {
@@ -90,6 +93,30 @@ export default function NouveauPostPage() {
     setDraft({ name: "", url: "", promoAllowed: true, minDaysBetween: 7 });
     setAdding(false);
     await load();
+  };
+
+  const importGroups = async () => {
+    setImportBusy(true);
+    try {
+      const res = await fetch("/api/admin/groupes/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: importText }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      const parts = [`${data.created} ajouté${data.created > 1 ? "s" : ""}`];
+      if (data.skipped) parts.push(`${data.skipped} déjà dans ta liste`);
+      if (data.invalid.length) parts.push(`${data.invalid.length} ligne${data.invalid.length > 1 ? "s" : ""} sans lien ignorée${data.invalid.length > 1 ? "s" : ""}`);
+      toast({ title: "Import terminé", description: parts.join(", ") + "." });
+      setImportText("");
+      setImporting(false);
+      await load();
+    } catch (error) {
+      toast({ title: "Import impossible", description: error instanceof Error && error.message ? error.message : "Réessaie.", variant: "destructive" });
+    } finally {
+      setImportBusy(false);
+    }
   };
 
   const removeGroup = async (g: Group) => {
@@ -287,10 +314,35 @@ export default function NouveauPostPage() {
                 </Button>
               </div>
             </div>
+          ) : importing ? (
+            <div className="space-y-3 rounded-lg border p-3">
+              <p className="text-xs text-muted-foreground">
+                Une ligne par groupe : « Nom ; lien », ou juste le lien. Ils sont créés avec la promo autorisée et 7 jours entre deux posts : à ajuster ensuite si le groupe a d&apos;autres règles.
+              </p>
+              <Textarea
+                value={importText}
+                onChange={(e) => setImportText(e.target.value)}
+                rows={8}
+                placeholder={"Motards 44 ; https://www.facebook.com/groups/motards44\nhttps://www.facebook.com/groups/cafe-racers-france"}
+              />
+              <div className="flex gap-2">
+                <Button size="sm" disabled={!importText.trim() || importBusy} onClick={importGroups}>
+                  {importBusy && <Loader2 className="size-4 animate-spin" />} Importer
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setImporting(false)}>
+                  Annuler
+                </Button>
+              </div>
+            </div>
           ) : (
-            <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-              <Plus className="size-4" /> Ajouter un groupe
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+                <Plus className="size-4" /> Ajouter un groupe
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setImporting(true)}>
+                <ClipboardPaste className="size-4" /> Importer une liste
+              </Button>
+            </div>
           )}
         </section>
       </div>
