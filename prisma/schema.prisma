@@ -1150,3 +1150,69 @@ model EconomyTransaction {
   @@index([toUserId], map: "et_to_user_idx")
   @@map("economy_transactions")
 }
+
+// Outil interne : publications dans les groupes Facebook (publication à la main, rappels et suivi)
+model SocialGroup {
+  id             String    @id @default(cuid())
+  name           String
+  url            String
+  promoAllowed   Boolean   @default(true) @map("promo_allowed")
+  minDaysBetween Int       @default(7) @map("min_days_between")
+  notes          String?   @db.Text
+  lastPostedAt   DateTime? @map("last_posted_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tasks SocialTask[]
+
+  @@map("social_groups")
+}
+
+model SocialPost {
+  id        String   @id @default(cuid())
+  title     String
+  variants  Json // string[] : un texte par variante
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  schedules SocialSchedule[]
+
+  @@map("social_posts")
+}
+
+model SocialSchedule {
+  id         String    @id @default(cuid())
+  postId     String    @map("post_id")
+  recurrence String // ONCE | WEEKLY | MONTHLY
+  weekday    Int? // 0 = dimanche … 6 = samedi (WEEKLY)
+  dayOfMonth Int?      @map("day_of_month") // MONTHLY
+  onceDate   String?   @map("once_date") // YYYY-MM-DD (ONCE)
+  time       String    @default("18:30") // HH:mm, heure de Paris
+  groupIds   Json      @map("group_ids") // string[]
+  enabled    Boolean   @default(true)
+  runCount   Int       @default(0) @map("run_count")
+  nextRunAt  DateTime? @map("next_run_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  post  SocialPost   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tasks SocialTask[]
+
+  @@index([enabled, nextRunAt])
+  @@map("social_schedules")
+}
+
+model SocialTask {
+  id           String    @id @default(cuid())
+  scheduleId   String?   @map("schedule_id")
+  groupId      String    @map("group_id")
+  text         String    @db.Text
+  variantIndex Int       @default(0) @map("variant_index")
+  dueAt        DateTime  @map("due_at") @db.Timestamptz(6)
+  status       String    @default("PENDING") // PENDING | DONE | SKIPPED
+  doneAt       DateTime? @map("done_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  group    SocialGroup     @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  schedule SocialSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+
+  @@index([status, dueAt])
+  @@map("social_tasks")
+}

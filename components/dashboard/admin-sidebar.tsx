@@ -27,6 +27,7 @@ import {
   RefreshCcw,
   Search,
   Settings,
+  Share2,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -49,6 +50,7 @@ const NAV = [
       { title: "Projets", url: "/admin/projects", icon: FolderOpen },
       { title: "Témoignages", url: "/admin/testimonials", icon: MessageSquare },
       { title: "Visuels réseaux", url: "/admin/social", icon: ImageIcon },
+      { title: "Groupes Facebook", url: "/admin/groupes", icon: Share2 },
     ],
   },
   {
